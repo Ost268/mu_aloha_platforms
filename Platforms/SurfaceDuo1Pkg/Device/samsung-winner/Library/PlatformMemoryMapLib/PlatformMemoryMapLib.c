@@ -69,12 +69,24 @@ static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
     // Size: 0x66FFFFF
 
     {"RAM Partition",     0x0C0000000, 0x00300000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
-    /* Split former C0300000-140000000 conventional heap around DTS reservations.
-       C1100000-C1C01000: Samsung persistent logs/debug; C2000000-D6000000: camera.
-       Remaining ranges are candidates, NOT fully validated against all DTS nodes. */
-    {"DXE Heap low",      0x0C0300000, 0x00E00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
-    {"DXE Heap mid",      0x0C1C01000, 0x003FF000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
-    {"DXE Heap high",     0x0D6000000, 0x6A000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
+    /*
+     * DTS fixed reserved-memory cutouts in the original C0300000-140000000
+     * heap. These are candidate EFI allocations only: a full UEFI firmware
+     * allocation/HOB audit remains required before booting.
+     *
+     * DO NOT turn these reserved intervals into conventional memory.
+     */
+    {"DXE Heap low",      0x0C0300000, 0x00E00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+    {"Samsung PLog",      0x0C1100000, 0x00200000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+    {"RAMOOPS",           0x0C1300000, 0x00100000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+    {"Samsung SecDebug",  0x0C1400000, 0x00800000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+    {"SecDebug Comment",  0x0C1C00000, 0x00001000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+    {"DXE Heap mid",      0x0C1C01000, 0x003FF000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+    {"Camera Memory",     0x0C2000000, 0x14000000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+    {"DXE Heap upper1",   0x0D6000000, 0x29000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+    {"QSEE TA Region",    0x0FF000000, 0x01000000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+    {"SecDebug BootDev",  0x100000000, 0x0AD00000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+    {"DXE Heap upper2",   0x10AD00000, 0x35300000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
 
     #if USE_MEMORY_FOR_SERIAL_OUTPUT == 1
         {"RAM Partition",     0x140000000, 0x3FE00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},

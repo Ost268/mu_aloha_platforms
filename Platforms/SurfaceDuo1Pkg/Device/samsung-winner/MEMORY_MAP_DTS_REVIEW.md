@@ -1,25 +1,54 @@
-# WINNER / SM8150 memory-map DTS review (draft)
+# Samsung WINNER LTE Rev15 / SM8150: proposed UEFI memory map
 
-This branch is **NOT FLASH-READY**. It is a proposed allocation review against the WINNERLTE Rev15 DTS excerpts, **not** a validated bootloader/UEFI memory map. Original `main` is unchanged.
+**Review-only files. NOT FLASH-READY.** The `main` branch has not been changed.
 
-## Changes
+## Exact sources
 
-- `Binaries/RawFiles/uefiplat.cfg`: the 0x99E00000-0x9BA00000 ADSP overlap and 0x9BA00000-0x9C000000 camera/video overlap are marked reserved, not UEFI heap. A provisional 14 MiB low DXE heap is specified at 0xC0300000-0xC1100000. MLVM_APSS ends at 0xA4C00000 instead of overlapping the DTS CDSP secure region.
-- `Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c`: 0x9BC00000-0x9C400000 is marked reserved for camera/video instead of a boot-services scheduler heap. The giant conventional heap 0xC0300000-0x140000000 is split around Samsung logs/debug (0xC1100000-0xC1C01000) and camera (0xC2000000-0xD6000000). The remaining conventional ranges require *full* DTS and firmware cross-check.
-- Preserved the display reservation 0x9C400000-0x9E400000.
+- User-supplied `fdt(1).dts` (Samsung WINNERLTE PROJECT Rev15; reserved-memory node).
+- `Ost268/firmware_oem_F900F_winner` original BOOT.XF.3.0.c2-00019-SM8150LZB-1 `RawFiles/uefiplat.cfg`.
+- `Ost268/mu_aloha_platforms` `main` `PlatformMemoryMapLib.c`.
 
-## Blocking review before a hardware boot
+**Important**: Qualcomm OEM `uefiplat.cfg` and the EDK2 C map may describe different boot stages and do not have interchangeable allocations. The proposed CFG is not a byte-for-byte replacement for the verified OEM CFG.
 
-1. **Validate the complete board DTS**, not just the previously identified carveouts. The later high heap (0xD6000000-0x140000000) and provisional low heap may contain further reservations. Check actual DDR layout and `RamPartitionDxe` policy.
-2. **Prove the two files' roles in the boot chain**. One is Qualcomm configuration and one defines EDK2 descriptors. Advertised region removals/relocations may affect bootloader allocations; the new 14 MiB provisional low DXE heap is not confirmed sufficient.
-3. **Reconcile the remaining critical discrepancy**: CFG Boot Info 0x85CF0000-0x85D00000 intersects C/DTS hypervisor range 0x85700000-0x85D00000. Do not relocate this before tracing its consumers.
-4. **Reconcile the remaining low DDR differences**: FV Region, scheduler, UEFI stack/log/info block, QTEE and secure regions, and the 0x9E400000-0x9F800000 reserved region differ across the two sources.
-5. MMIO descriptors (QTIMER, SMMU, overlapping USB_MP_RUMI1/RUMI2) **were intentionally not changed**. Verify driver-specific MMIO windows before adjusting them.
-6. Build a debug UEFI, inspect the actual memory map and memory resource HOBs at runtime and verify no intersection with TZ/ADSP/camera/video regions; maintain your known-good recovery method.
+## Proposed C descriptor changes
 
-## Source
+- 0x9BC00000-0x9C400000: reserve camera/video PIL instead of advertising scheduler boot-services memory.
+- 0xC0300000-0x140000000: split formerly monolithic conventional DXE heap into the candidate free intervals:
+  - C0300000-C1100000
+  - C1C01000-C2000000
+  - D6000000-FF000000
+  - 10AD00000-140000000
+- Insert explicit reserved descriptors for DTS carveouts:
+  - C1100000-C1300000 Samsung persistent log
+  - C1300000-C1400000 RAMOOPS
+  - C1400000-C1C00000 SEC debug
+  - C1C00000-C1C01000 SEC debug autocomment
+  - C2000000-D6000000 camera memory
+  - FF000000-100000000 QSEE trusted apps
+  - 100000000-10AD00000 Samsung SEC debug RDX boot-device
+- Preserve 9C400000-9E400000 display reservation.
+- Do not change MMIO register windows without driver-level evidence.
 
-- `main` of `Ost268/mu_aloha_platforms` (original files).
-- Samsung WINNERLTE PROJECT Rev15 DTS ranges cited in the review conversation. Full DTS was not obtainable in the current revision session. Numbers beyond those excerpts are **not verified**.
+## Proposed CFG differences from OEM
 
-No claim of successful build, boot, or safe flashing is made.
+- 99E00000-9BA00000 (OEM calls DXE heap) marked reserved, as it intersects the DTS ADSP region 99300000-9BA00000.
+- 9BA00000-9C400000 (OEM scheduler and unlisted tail) marked camera/video reserved, matching DTS.
+- MLVM_APSS shortened to end exactly at A4C00000, avoiding the DTS CDSP secure region starting there.
+- No new high-memory DXE heap added to the OEM-style CFG.
+
+## Further blockers
+
+1. OEM CFG `Boot Info` 85CF0000-85D00000 lies in the DTS hypervisor carveout 85700000-85D00000; its original boot-stage meaning must be traced, **not** indiscriminately moved.
+2. C and CFG still disagree about boot FV, ABOOT FV, UEFI stack, log, QTEE and scheduler structure. Establish runtime loader/firmware stage usage before merging.
+3. DTS dynamic-size CMA/secure-display/adsp memory pools have no fixed physical address; their placement cannot be validated only from `reg` entries.
+4. DTS fixed `uh_heap_region`, `tima_region`, `rkp_region`, `modem_shared_mem_region`, `qseecom_region` and `cdsp_sec_regions` lie in memory managed or later supplied by RamPartitionDxe; confirm that firmware and OS treat them as unavailable. Do not blanket-convert the 0xA0000000-0xC0000000 range to conventional memory.
+5. The DTS gives RAM banks 80000000-B9900000, C0000000-180000000 and 200000000-400000000. Confirm `RamPartitionDxe` does not expose the gaps as RAM and does not expose only RAM from 180000000 onward.
+6. Existing MMIO `SMMU`, `QTIMER`, and overlapping `USB_MP_RUMI` windows require chipset-driver review; intentionally left unchanged.
+7. Actual binary EDK2/Qualcomm boot components may rely on fixed **old** heap addresses. The CFG patch changes boot-stage allocation classes and may break boot. Verify the execution path, effective HOBs, and `GetMemoryMap()` before any flash.
+
+## Validation performed
+
+- Parsed all static DDR descriptors in both revised files and checked interval overlaps. The CFG has zero overlaps. The C table has no overlap within any single preprocessor configuration; a text-only analyzer reports the two mutually exclusive `USE_MEMORY_FOR_SERIAL_OUTPUT` branches against each other, which is not a runtime conflict.
+- No firmware compilation, physical memory tracing, runtime test, or hardware boot performed.
+
+Do not deploy to the device until the blocking conditions are resolved.

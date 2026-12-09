@@ -48,6 +48,7 @@ Please see https://aloha.firmware.icu/ for some tutorials.
 
 - Clone this repository to a reasonable location on your disk (There is absolutely no need to initialize submodules, stuart will do it for you later on)
 - Run the following commands in order, with 0 typo, and without copy pasting all of them blindly all at once:
+First git clone https://github.com/Ost268/mu_aloha_platforms.git --recursive
 
 1. Setup Base environment
 

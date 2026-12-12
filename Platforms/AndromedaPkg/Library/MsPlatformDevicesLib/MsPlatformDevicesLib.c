@@ -85,21 +85,36 @@ STATIC VOID DummyNotify(IN EFI_EVENT Event, IN VOID *Context) {}
 
 VOID EFIAPI PlatformBDSExitBSCallback(IN EFI_EVENT Event, IN VOID *Context)
 {
-  EFI_STATUS Status = EFI_SUCCESS;
+  EFI_STATUS Status;
 
-  Status =
-      gBS->LocateProtocol(&gQcomScmProtocolGuid, NULL, (VOID **)&pSCMProtocol);
+  pSCMProtocol = NULL;
+  Status = gBS->LocateProtocol(
+      &gQcomScmProtocolGuid, NULL, (VOID **)&pSCMProtocol);
   if (EFI_ERROR(Status) || pSCMProtocol == NULL) {
-    DEBUG((EFI_D_WARN, "Could not locate pSCM protocol\n"));
+    DEBUG((DEBUG_ERROR,
+           "F900F EBS: SCM protocol unavailable: %r (0x%lx)\n",
+           Status, (UINTN)Status));
+    return;
   }
 
-  /* This is added after the flushing of NV vars as this callback will
-   * deregister the Listeners, hence FLushing to RPMB/GPT will fail after this
-   * point until HLOS SCM driver (only RPMB is supported) is loaded.
+  if (pSCMProtocol->ScmExitBootServicesHandler == NULL) {
+    DEBUG((DEBUG_ERROR, "F900F EBS: SCM handler pointer is NULL\n"));
+    return;
+  }
+
+  /* This callback deregisters SCM listeners after NV-variable flushing.
+   * Subsequent RPMB/GPT access may require the HLOS SCM driver.
    */
+  DEBUG((DEBUG_ERROR, "F900F EBS: calling SCM handler\n"));
   Status = pSCMProtocol->ScmExitBootServicesHandler(pSCMProtocol);
-  if (EFI_ERROR(Status)) {
-    DEBUG((EFI_D_WARN, "Scm EBS Callback failed\n"));
+  DEBUG((DEBUG_ERROR,
+         "F900F EBS: SCM handler returned %r (0x%lx)\n",
+         Status, (UINTN)Status));
+
+  if (Status == EFI_NOT_FOUND) {
+    DEBUG((DEBUG_ERROR,
+           "F900F EBS: DIAGNOSTIC ONLY - continuing after EFI_NOT_FOUND\n"));
+    return;
   }
 
   ASSERT_EFI_ERROR(Status);

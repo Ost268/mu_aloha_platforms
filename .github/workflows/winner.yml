@@ -25,7 +25,12 @@ jobs:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v6
 
+      - name: Install ACPI compiler for F900F
+        run: sudo apt-get update -qq && sudo apt-get install -y acpica-tools
+
       - name: No SecureBoot UEFI for ${{ inputs.target }}
+        env:
+          F900F_PATCH_DSDT: "1"
         run: bash scripts/ci_setup.sh && ./build_uefi.py -d samsung-winner
 
       - name: Upload ${{ inputs.target }}'s Artifact

@@ -267,6 +267,18 @@ FILE FREEFORM = 32C7620B-9746-4BB6-8166-605682A2C58A {
     SECTION RAW = SurfaceDuo1Pkg/Device/$(TARGET_DEVICE)/Binaries/RawFiles/Panel_nt36850_truly_wqhd_cmd.xml
 }
 
+# F900F Samsung inner/cover panel calibration XML from the stock Winner firmware.
+# These raw files belong in the Qualcomm UEFI display FV, NOT in ACPI DSDT.
+FILE FREEFORM = 62B671F8-0E22-4EB6-A3B6-A8894B044101 {
+    SECTION UI = "ss_dsi_panel_S6E3XA0_AMB729WA01_QXGA.xml"
+    SECTION RAW = SurfaceDuo1Pkg/Device/$(TARGET_DEVICE)/Binaries/RawFiles/ss_dsi_panel_S6E3XA0_AMB729WA01_QXGA.xml
+}
+
+FILE FREEFORM = 62B671F8-0E22-4EB6-A3B6-A8894B044102 {
+    SECTION UI = "ss_dsi_panel_S6E3FA7_AMB458WJ01_HD.xml"
+    SECTION RAW = SurfaceDuo1Pkg/Device/$(TARGET_DEVICE)/Binaries/RawFiles/ss_dsi_panel_S6E3FA7_AMB458WJ01_HD.xml
+}
+
 FILE FREEFORM = A1E235DE-E825-4591-9623-C43175811826 {
     SECTION UI = "SecParti.cfg"
     SECTION RAW = SurfaceDuo1Pkg/Device/$(TARGET_DEVICE)/Binaries/RawFiles/SecParti.cfg

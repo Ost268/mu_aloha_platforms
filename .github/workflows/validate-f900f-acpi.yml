@@ -1,0 +1,59 @@
+name: Validate Samsung Winner ACPI patch
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/**"
+      - "Platforms/SurfaceDuo1Pkg/Device/samsung-winner/DXE.inc"
+      - "build_uefi.py"
+      - ".github/workflows/validate-f900f-acpi.yml"
+
+jobs:
+  compile-dsdt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ACPICA ASL compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y acpica-tools
+      - name: Decompile, patch and compile test DSDT
+        run: |
+          python3 Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/patch_dsdt_f900f.py --aml Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/DSDT.aml
+          ls -lh Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/DSDT*.aml
+      - name: Upload compiled AML for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: f900f-patched-dsdt-aml
+          path: Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/DSDT.aml
+          if-no-files-found: error
+
+  build-f900f-uefi:
+    needs: compile-dsdt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      F900F_PATCH_DSDT: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install ACPICA compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y acpica-tools
+      - name: Prepare firmware build environment
+        run: bash scripts/ci_setup.sh
+      - name: Build F900F DEBUG UEFI without Secure Boot
+        run: python3 build_uefi.py -d samsung-winner -p SurfaceDuo1Pkg -s 0 -t DEBUG
+      - name: Verify that UEFI image exists
+        run: |
+          set -eux
+          find Build -type f \( -name '*.img' -o -name '*.fd' \) -print
+          test -s Build/SurfaceDuo1Pkg/samsung-winner.img
+          sha256sum Build/SurfaceDuo1Pkg/samsung-winner.img
+      - name: Upload F900F image
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: f900f-debug-uefi-test-image
+          path: |
+            Build/SurfaceDuo1Pkg/samsung-winner.img
+          if-no-files-found: error

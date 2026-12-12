@@ -1,0 +1,28 @@
+name: Validate Samsung Winner ACPI patch
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/**"
+      - "Platforms/SurfaceDuo1Pkg/Device/samsung-winner/DXE.inc"
+      - "build_uefi.py"
+      - ".github/workflows/validate-f900f-acpi.yml"
+
+jobs:
+  compile-dsdt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ACPICA ASL compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y acpica-tools
+      - name: Decompile, patch and compile test DSDT
+        run: |
+          python3 Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/patch_dsdt_f900f.py --aml Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/DSDT.aml
+          ls -lh Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/DSDT*.aml
+      - name: Upload compiled AML for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: f900f-patched-dsdt-aml
+          path: Platforms/SurfaceDuo1Pkg/Device/samsung-winner/ACPI/DSDT.aml
+          if-no-files-found: error

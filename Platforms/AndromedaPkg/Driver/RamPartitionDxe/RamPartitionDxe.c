@@ -182,24 +182,25 @@ SpiltAndAddRamPartitions(
     IN EFI_PHYSICAL_ADDRESS Base, IN UINT64 Length, IN UINT64 ArmAttributes,
     IN EFI_MEMORY_TYPE EfiMemoryType)
 {
-  EFI_STATUS Status = EFI_SUCCESS;
+  EFI_STATUS Status;
+  UINT64     ChunkLength;
 
-  if (Length > SIZE_2GB) {
-    for (UINT16 parts = Length / SIZE_2GB; parts > 0; parts--) {
-      Status = AddRamPartition(Base, SIZE_2GB, ArmAttributes, EfiMemoryType);
-      Base   = Base + SIZE_2GB;
+  if (Length == 0) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  while (Length > 0) {
+    ChunkLength = (Length > SIZE_2GB) ? SIZE_2GB : Length;
+    Status = AddRamPartition(Base, ChunkLength, ArmAttributes, EfiMemoryType);
+    if (EFI_ERROR(Status)) {
+      return Status;
     }
-    Status =
-        AddRamPartition(Base, Length % SIZE_2GB, ArmAttributes, EfiMemoryType);
-    goto exit;
+
+    Base   += ChunkLength;
+    Length -= ChunkLength;
   }
 
-  if (Length <= SIZE_2GB) {
-    Status = AddRamPartition(Base, Length, ArmAttributes, EfiMemoryType);
-  }
-
-exit:
-  return Status;
+  return EFI_SUCCESS;
 }
 
 //

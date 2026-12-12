@@ -166,6 +166,15 @@ def parse_cfg(pfile):
 def build_device(this_target):
     # Print args
     this_target.print_content()
+    # F900F experimental ACPI overlay is opt-in. The original DSDT.aml
+    # remains unchanged for all normal builds unless explicitly requested.
+    if this_target.device == "samsung-winner" and os.getenv("F900F_PATCH_DSDT") == "1":
+        import subprocess
+        acpi_dir = os.path.join("Platforms", "SurfaceDuo1Pkg", "Device", "samsung-winner", "ACPI")
+        script = os.path.join(acpi_dir, "patch_dsdt_f900f.py")
+        aml = os.path.join(acpi_dir, "DSDT.aml")
+        subprocess.run([sys.executable, script, "--aml", aml], check=True)
+
     # Prepare Environment
     build_bootshim(this_target)
 

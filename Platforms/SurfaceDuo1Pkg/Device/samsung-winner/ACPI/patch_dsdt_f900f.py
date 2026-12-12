@@ -77,6 +77,17 @@ def replace_once(text, old, new, label):
     return text.replace(old, new, 1)
 
 def patch(source):
+    # Stock Qualcomm DSDT has two constructs modern ACPICA refuses to compile:
+    # _CLS must be a Package, and aliasing a method to _HID hides it from iasl.
+    # Preserve the USB HID's dynamic URSI() behavior with a forwarding method.
+    source = replace_once(source,
+                          "Name (_CLS, 0x0003000000000000)",
+                          "Name (_CLS, Package (0x03) { 0x03, Zero, Zero })",
+                          "GPU0 _CLS type")
+    source = replace_once(source,
+                          "Alias (URSI, _HID)",
+                          "Method (_HID, 0, NotSerialized) { Return (URSI ()) }",
+                          "URS0 dynamic HID")
     if "Device (IC20)" in source or "Device (TSC2)" in source:
         raise RuntimeError("Already patched; refusing to duplicate IC20/TSC2")
     source = replace_once(source, "        Device (SPI4)",

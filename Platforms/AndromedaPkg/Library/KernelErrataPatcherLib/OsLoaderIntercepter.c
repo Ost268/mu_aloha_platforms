@@ -199,6 +199,15 @@ VOID OslInterceptMain(IN EFI_PHYSICAL_ADDRESS fwpKernelSetupPhase1)
   }
 
   FirmwarePrint(
+      "F900F PATCH: TransferToKernel injection %a\n",
+      InjectedShellCode ? "SUCCESS" : "FAILED");
+
+  if (!InjectedShellCode) {
+    DEBUG((DEBUG_ERROR,
+           "F900F PATCH ERROR: no compatible winload signature found\n"));
+  }
+
+  FirmwarePrint(
       "Protecting winload        -> (phys) 0x%p (size) 0x%p\n", winloadBase,
       tempSize);
 
